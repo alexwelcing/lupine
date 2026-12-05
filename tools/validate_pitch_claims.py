@@ -133,6 +133,10 @@ LEAK_RULES: dict[str, tuple[str, re.Pattern[str]]] = {
     "immediate-partner": ("partner", re.compile(r"\bimmediate\s+partners?\b", re.IGNORECASE)),
     "tailnet-host": (".ts.net", re.compile(r"\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.ts\.net\b", re.IGNORECASE)),
     "hermes-path": (".hermes", re.compile(r"(?:~|[/\\])\.hermes(?:[/\\]|\b)")),
+    "agent-worktree-path": (
+        ".worktrees",
+        re.compile(r"(?<![A-Za-z0-9._-])\.worktrees(?=[/\\]|$)", re.IGNORECASE | re.MULTILINE),
+    ),
     "personal-gmail": ("@gmail.com", re.compile(r"[a-z0-9._%+-]+@gmail\.com\b", re.IGNORECASE)),
 }
 ALL_LEAK_RULES = frozenset(LEAK_RULES)
@@ -156,6 +160,7 @@ LEAK_ALLOWLIST: list[tuple] = [
     # The guard and its tests necessarily contain the patterns.
     ("tools/validate_pitch_claims.py", ALL_LEAK_RULES, "the guard's own patterns"),
     ("tools/test_validate_pitch_claims.py", ALL_LEAK_RULES, "test fixtures for the guard"),
+    ("tools/test_public_agent_artifacts.py", {"agent-worktree-path"}, "retired-artifact guard fixtures"),
 ]
 
 

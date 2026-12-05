@@ -25,5 +25,9 @@ jobs:
         run: python -m pip install pypdf==6.17.0
       - name: Validate pitch claims
         run: python tools/validate_pitch_claims.py --require-pdf-text
-      - name: Test the guard
-        run: python -m unittest tools/test_validate_pitch_claims.py
+      - name: Enforce retired agent-artifact boundary
+        run: python .github/scripts/public_agent_artifact_check.py
+      - name: Test the guards
+        run: |
+          python -m unittest tools/test_validate_pitch_claims.py
+          python -m unittest tools/test_public_agent_artifacts.py
