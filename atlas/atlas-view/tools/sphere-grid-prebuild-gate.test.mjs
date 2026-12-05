@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -65,11 +65,15 @@ async function makeBuildFixture() {
   const root = await mkdtemp(path.join(os.tmpdir(), 'sphere-grid-gate-'));
   const tools = path.join(root, 'tools');
   await mkdir(tools, { recursive: true });
-  for (const filename of [
-    'sphere-grid-prebuild-gate.mjs',
-    'verify-sphere-grid-gallery.mjs',
-    'sphere-grid-label-policy.mjs',
-  ]) {
+  const requiredTools = ['sphere-grid-prebuild-gate.mjs', 'verify-sphere-grid-gallery.mjs'];
+  const optionalPolicy = 'sphere-grid-label-policy.mjs';
+  try {
+    await access(path.join(TOOLS, optionalPolicy));
+    requiredTools.push(optionalPolicy);
+  } catch {
+    // The verifier only needs this helper on branches with label-policy hardening.
+  }
+  for (const filename of requiredTools) {
     await copyFile(path.join(TOOLS, filename), path.join(tools, filename));
   }
   const catalogPath = await writeFixture(root);
