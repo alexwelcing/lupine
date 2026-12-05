@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assertPublicLabels } from './sphere-grid-label-policy.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const OUTPUT = path.resolve(__dirname, '../apps/web/public/generated/lupine-wiki');
@@ -33,24 +34,8 @@ async function verifyArtifact(name, record) {
   assert(sha256 === record.sha256, `${name} SHA-256 mismatch`);
 }
 
-function assertPortableLabels(labels) {
-  const absolutePath = /^(?:\/|[A-Za-z]:[\\/])/;
-  const absoluteNodeUri = /^(?:node-)?[^:]+:\/\/[^/]+\/(?:\/|[A-Za-z]:[\\/])/;
-  const sensitivePath = /(?:^|\/)(?:\.worktrees|\.env(?:\.[^/]*)?)(?:\/|$)/;
-  const operationalPath = /~\/\.hermes\/kanban\/boards\/[^/]+\/(?:logs|workspaces|attachments)(?:\/|$)/;
-  for (const label of labels) {
-    for (const field of ['description', 'id', 'node_id']) {
-      const value = label[field];
-      assert(
-        typeof value !== 'string' ||
-          (!absolutePath.test(value) &&
-            !absoluteNodeUri.test(value) &&
-            !sensitivePath.test(value) &&
-            !operationalPath.test(value)),
-        `private or checkout-specific path in label ${field}: ${value}`,
-      );
-    }
-  }
+export function assertPortableLabels(labels) {
+  assertPublicLabels(labels);
 }
 
 async function main() {
@@ -109,7 +94,9 @@ async function main() {
   );
 }
 
-main().catch((error) => {
-  console.error('[sphere-grid]', error.message);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((error) => {
+    console.error('[sphere-grid]', error.message);
+    process.exit(1);
+  });
+}

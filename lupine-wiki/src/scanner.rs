@@ -166,12 +166,22 @@ impl Scanner {
         let mut nodes = Vec::new();
         let mut edges = Vec::new();
 
-        let root_path = expand_tilde(&root.path);
-        let root_path = if root_path.is_absolute() {
-            root_path
+        let configured_path = expand_tilde(&root.path);
+        let configured_path_is_absolute = configured_path.is_absolute();
+        let root_path = if configured_path_is_absolute {
+            configured_path
         } else {
-            self.project_root.join(&root_path)
+            self.project_root.join(&configured_path)
         };
+
+        if has_reserved_component(Path::new(&root.path))
+            || path_contains_symlink(
+                &root_path,
+                (!configured_path_is_absolute).then_some(self.project_root.as_path()),
+            )
+        {
+            anyhow::bail!("excluded scan root: {}", root.path);
+        }
 
         if !root_path.exists() {
             if root.required {
@@ -220,7 +230,11 @@ impl Scanner {
             for entry in std::fs::read_dir(&root_path)? {
                 let entry = entry?;
                 let path = entry.path();
-                if should_ignore(&path, &root.ignore_patterns) {
+                let relative = path.strip_prefix(&root_path).unwrap_or(&path);
+                let file_type = entry.file_type()?;
+                if file_type.is_symlink()
+                    || should_ignore(relative, &root.ignore_patterns, file_type.is_file())
+                {
                     continue;
                 }
                 if path.is_file() && root.include_files {
@@ -236,10 +250,14 @@ impl Scanner {
             if let Some(d) = root.max_depth {
                 walker = walker.max_depth(d);
             }
-            for entry in walker
-                .into_iter()
-                .filter_entry(|entry| !should_ignore(entry.path(), &root.ignore_patterns))
-            {
+            for entry in walker.into_iter().filter_entry(|entry| {
+                let relative = entry
+                    .path()
+                    .strip_prefix(&root_path)
+                    .unwrap_or(entry.path());
+                !entry.file_type().is_symlink()
+                    && !should_ignore(relative, &root.ignore_patterns, entry.file_type().is_file())
+            }) {
                 let entry = entry?;
                 let path = entry.path();
                 if path == root_path {
@@ -385,7 +403,7 @@ const SKIP_EXTENSIONS: &[&str] = &[
     "db-wal",
 ];
 
-fn should_ignore(path: &Path, patterns: &[String]) -> bool {
+fn should_ignore(path: &Path, patterns: &[String], is_file: bool) -> bool {
     let default_ignores = [
         ".git",
         ".worktrees",
@@ -397,6 +415,9 @@ fn should_ignore(path: &Path, patterns: &[String]) -> bool {
         "venv",
         ".idea",
         ".vscode",
+        "logs",
+        "workspaces",
+        "attachments",
     ];
     let all_patterns: Vec<_> = default_ignores
         .iter()
@@ -404,16 +425,19 @@ fn should_ignore(path: &Path, patterns: &[String]) -> bool {
         .chain(patterns.iter().cloned())
         .collect();
 
-    for component in path.components() {
-        let name = component.as_os_str().to_string_lossy().to_string();
+    for name in normalized_components(path) {
+        let lowercase_name = name.to_ascii_lowercase();
+        if lowercase_name == ".worktrees" || lowercase_name.starts_with(".env") {
+            return true;
+        }
         for pattern in &all_patterns {
-            if name.contains(pattern) {
+            if lowercase_name == pattern.replace('\\', "/").to_ascii_lowercase() {
                 return true;
             }
         }
     }
 
-    if path.is_file() {
+    if is_file {
         if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
             let ext_lower = ext.to_lowercase();
             if SKIP_EXTENSIONS.contains(&ext_lower.as_str()) {
@@ -422,6 +446,37 @@ fn should_ignore(path: &Path, patterns: &[String]) -> bool {
         }
     }
 
+    false
+}
+
+fn normalized_components(path: &Path) -> Vec<String> {
+    path.to_string_lossy()
+        .split(['/', '\\'])
+        .filter(|component| !component.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn has_reserved_component(path: &Path) -> bool {
+    normalized_components(path).into_iter().any(|component| {
+        let component = component.to_ascii_lowercase();
+        component == ".worktrees"
+            || component.starts_with(".env")
+            || matches!(component.as_str(), "logs" | "workspaces" | "attachments")
+    })
+}
+
+fn path_contains_symlink(path: &Path, boundary: Option<&Path>) -> bool {
+    for ancestor in path.ancestors() {
+        if std::fs::symlink_metadata(ancestor)
+            .is_ok_and(|metadata| metadata.file_type().is_symlink())
+        {
+            return true;
+        }
+        if boundary == Some(ancestor) {
+            break;
+        }
+    }
     false
 }
 
@@ -436,6 +491,7 @@ fn parse_node_ref(s: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::export_xyz::{MoleculeExport, write_labels};
 
     fn portable_fixture_config() -> ScannerConfig {
         serde_yaml::from_str(
@@ -451,6 +507,10 @@ spheres:
         kind: repo
         recursive: true
         max_depth: 3
+        ignore_patterns:
+          - logs
+          - workspaces
+          - attachments
 "##,
         )
         .expect("test config should parse")
@@ -467,10 +527,50 @@ spheres:
                 .expect("write fixture file");
             std::fs::write(checkout.join("scan-root/.env"), "SECRET=not-for-export\n")
                 .expect("write sensitive fixture");
+            std::fs::write(
+                checkout.join("scan-root/.env.local"),
+                "SECRET=also-not-for-export\n",
+            )
+            .expect("write suffixed sensitive fixture");
+            std::fs::write(
+                checkout.join("scan-root/.Env.production"),
+                "SECRET=mixed-case-not-for-export\n",
+            )
+            .expect("write mixed-case sensitive fixture");
+            std::fs::write(
+                checkout.join("scan-root/private.png"),
+                b"not really an image",
+            )
+            .expect("write skipped-extension fixture");
             let worktree = checkout.join("scan-root/.worktrees/private-card");
             std::fs::create_dir_all(&worktree).expect("create worktree fixture");
             std::fs::write(worktree.join("private.md"), "private worktree\n")
                 .expect("write worktree fixture");
+            for operational_dir in [
+                "logs",
+                "workspaces",
+                "attachments",
+                "LOGS",
+                "WORKSPACES",
+                "ATTACHMENTS",
+            ] {
+                let directory = checkout.join("scan-root").join(operational_dir);
+                std::fs::create_dir_all(&directory).expect("create operational fixture");
+                std::fs::write(directory.join("private.md"), "private operational data\n")
+                    .expect("write operational fixture");
+            }
+
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::symlink;
+
+                let secret_dir = checkout.join(".env-secrets");
+                std::fs::create_dir_all(&secret_dir).expect("create symlink target");
+                std::fs::write(secret_dir.join("secret.md"), "symlinked secret\n")
+                    .expect("write symlink target");
+                symlink(&secret_dir, checkout.join("scan-root/public-alias"))
+                    .expect("create directory symlink");
+            }
         }
 
         let first_scan = Scanner::new(portable_fixture_config(), first.path())
@@ -482,12 +582,31 @@ spheres:
 
         assert_eq!(first_scan.nodes, second_scan.nodes);
         assert_eq!(first_scan.edges, second_scan.edges);
+        let forbidden_components = [
+            "/.worktrees",
+            "/.env",
+            "/logs",
+            "/workspaces",
+            "/attachments",
+            "/public-alias",
+            "/private.png",
+        ];
+        let allowed_ids: HashSet<_> = first_scan
+            .nodes
+            .iter()
+            .map(|node| node.id.as_str())
+            .collect();
+        let sphere_node_id = Node::stable_id("portable", NodeKind::Sphere, "portable");
         assert!(first_scan.nodes.iter().all(|node| {
-            !node.name.starts_with(".env")
-                && !node
-                    .uri
-                    .as_deref()
-                    .is_some_and(|uri| uri.contains("/.worktrees"))
+            let uri = node.uri.as_deref().unwrap_or_default().to_ascii_lowercase();
+            !node.name.to_ascii_lowercase().starts_with(".env")
+                && forbidden_components
+                    .iter()
+                    .all(|component| !uri.contains(component))
+        }));
+        assert!(first_scan.edges.iter().all(|edge| {
+            allowed_ids.contains(edge.src_id.as_str())
+                && (allowed_ids.contains(edge.dst_id.as_str()) || edge.dst_id == sphere_node_id)
         }));
         assert!(first_scan.nodes.iter().all(|node| {
             node.uri
@@ -495,6 +614,118 @@ spheres:
                 .is_none_or(|uri| !uri.contains(first.path().to_string_lossy().as_ref()))
                 && !node.id.contains(first.path().to_string_lossy().as_ref())
         }));
+
+        let label_path = first.path().join("public-labels.json");
+        let node_count = first_scan.nodes.len();
+        let export = MoleculeExport {
+            nodes: first_scan.nodes,
+            edges: first_scan.edges,
+            spheres: first_scan.spheres,
+            positions: vec![[0.0; 3]; node_count],
+            atom_type_map: HashMap::new(),
+            edge_pairs: Vec::new(),
+        };
+        write_labels(&export, &label_path).expect("write public labels");
+        let public_labels = std::fs::read_to_string(label_path)
+            .expect("read public labels")
+            .to_ascii_lowercase();
+        for forbidden in forbidden_components {
+            assert!(
+                !public_labels.contains(forbidden),
+                "public labels contained excluded path component {forbidden}"
+            );
+        }
+    }
+
+    #[test]
+    fn sensitive_or_operational_root_fails_closed() {
+        let checkout = tempfile::tempdir().expect("checkout");
+        for root in [
+            ".worktrees/card",
+            ".WORKTREES/card",
+            ".env",
+            ".env.local",
+            ".ENV.production",
+            "logs",
+            "LOGS",
+            "workspaces",
+            "nested\\WORKSPACES",
+            "attachments",
+            "alternate/ATTACHMENTS",
+        ] {
+            let path = checkout.path().join(root);
+            if root.to_ascii_lowercase().starts_with(".env") {
+                std::fs::write(&path, "SECRET=nope\n").expect("write sensitive root");
+            } else {
+                std::fs::create_dir_all(&path).expect("create excluded root");
+            }
+            let yaml = format!(
+                "spheres:\n  private:\n    name: Private\n    roots:\n      - path: {root}\n        required: true\n        recursive: true\n"
+            );
+            let config: ScannerConfig = serde_yaml::from_str(&yaml).expect("parse root config");
+            let error = match Scanner::new(config, checkout.path()).scan() {
+                Err(error) => error,
+                Ok(_) => panic!("excluded configured root must fail closed: {root}"),
+            };
+            assert!(
+                format!("{error:#}").contains("excluded scan root"),
+                "{error:#}"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn configured_root_beneath_symlinked_ancestor_fails_closed() {
+        use std::os::unix::fs::symlink;
+
+        let checkout = tempfile::tempdir().expect("checkout");
+        let sensitive_target = checkout.path().join(".env-secrets/subdir");
+        std::fs::create_dir_all(&sensitive_target).expect("create sensitive target");
+        symlink(
+            checkout.path().join(".env-secrets"),
+            checkout.path().join("public-alias"),
+        )
+        .expect("create ancestor symlink");
+
+        let config: ScannerConfig = serde_yaml::from_str(
+            "spheres:\n  private:\n    name: Private\n    roots:\n      - path: public-alias/subdir\n        required: true\n        recursive: true\n",
+        )
+        .expect("parse root config");
+        let error = match Scanner::new(config, checkout.path()).scan() {
+            Err(error) => error,
+            Ok(_) => panic!("configured root beneath a symlinked ancestor must fail closed"),
+        };
+        assert!(
+            format!("{error:#}").contains("excluded scan root"),
+            "{error:#}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn relative_root_with_symlinked_project_root_fails_closed() {
+        use std::os::unix::fs::symlink;
+
+        let checkout = tempfile::tempdir().expect("checkout");
+        let sensitive_project = checkout.path().join(".env-project");
+        std::fs::create_dir_all(sensitive_project.join("scan-root"))
+            .expect("create sensitive project target");
+        let project_alias = checkout.path().join("project-alias");
+        symlink(&sensitive_project, &project_alias).expect("create project-root symlink");
+
+        let config: ScannerConfig = serde_yaml::from_str(
+            "spheres:\n  private:\n    name: Private\n    roots:\n      - path: scan-root\n        required: true\n        recursive: true\n",
+        )
+        .expect("parse root config");
+        let error = match Scanner::new(config, project_alias).scan() {
+            Err(error) => error,
+            Ok(_) => panic!("relative root beneath a symlinked project root must fail closed"),
+        };
+        assert!(
+            format!("{error:#}").contains("excluded scan root"),
+            "{error:#}"
+        );
     }
 
     #[test]

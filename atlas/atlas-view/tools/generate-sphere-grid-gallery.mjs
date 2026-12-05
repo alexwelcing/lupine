@@ -17,6 +17,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { assertPublicLabels } from './sphere-grid-label-policy.mjs';
 import { runSphereGridPrebuildGate } from './sphere-grid-prebuild-gate.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -83,25 +84,8 @@ function assertCurrentGraph(meta, labels) {
   return rhizoRoot;
 }
 
-function assertPortableLabels(labels) {
-  const absolutePath = /^(?:\/|[A-Za-z]:[\\/])/;
-  const absoluteNodeUri = /^(?:node-)?[^:]+:\/\/[^/]+\/(?:\/|[A-Za-z]:[\\/])/;
-  const sensitivePath = /(?:^|\/)(?:\.worktrees|\.env(?:\.[^/]*)?)(?:\/|$)/;
-  const operationalPath = /~\/\.hermes\/kanban\/boards\/[^/]+\/(?:logs|workspaces|attachments)(?:\/|$)/;
-  for (const label of labels) {
-    for (const field of ['description', 'id', 'node_id']) {
-      const value = label[field];
-      if (
-        typeof value === 'string' &&
-        (absolutePath.test(value) ||
-          absoluteNodeUri.test(value) ||
-          sensitivePath.test(value) ||
-          operationalPath.test(value))
-      ) {
-        throw new Error(`refusing private or checkout-specific path in label ${field}: ${value}`);
-      }
-    }
-  }
+export function assertPortableLabels(labels) {
+  assertPublicLabels(labels);
 }
 
 async function copyArtifact(source, destination) {
@@ -355,7 +339,9 @@ async function main() {
   }, null, 2));
 }
 
-main().catch((err) => {
-  console.error('[sphere-grid]', err);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    console.error('[sphere-grid]', err);
+    process.exit(1);
+  });
+}
