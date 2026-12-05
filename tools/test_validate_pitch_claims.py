@@ -31,6 +31,7 @@ EXAMPLES = {
     "immediate-partner": "our immediate " + "partners at a national lab",
     "tailnet-host": "open https://box.example123" + ".ts.net:8787/",
     "hermes-path": "see ~/" + ".hermes/config.yaml",
+    "agent-worktree-path": "see /home/alex/Dev/lupine/" + ".worktrees/task-123/output.json",
     "personal-gmail": "write to someone" + "@gmail.com",
 }
 
