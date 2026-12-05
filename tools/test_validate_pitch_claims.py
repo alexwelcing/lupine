@@ -140,6 +140,10 @@ class AllowlistTests(unittest.TestCase):
         text = "\n".join(EXAMPLES.values())
         self.assertEqual(rules_hit("tools/validate_pitch_claims.py", text), set())
         self.assertEqual(rules_hit("tools/test_validate_pitch_claims.py", text), set())
+        self.assertEqual(
+            rules_hit("tools/test_public_agent_artifacts.py", EXAMPLES["agent-worktree-path"]),
+            set(),
+        )
 
 
 @unittest.skipUnless(shutil.which("git"), "git is required")

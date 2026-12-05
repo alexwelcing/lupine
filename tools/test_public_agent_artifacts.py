@@ -29,6 +29,14 @@ class PathPolicyTests(unittest.TestCase):
         ]
         self.assertEqual(checker.find_violations(paths), paths)
 
+    def test_worktree_components_are_rejected_even_for_binary_files(self):
+        paths = [
+            ".worktrees/task-123/output.json",
+            "nested/.WORKTREES/task-456/blob.bin",
+            r"nested\.worktrees\task-789\artifact.dat",
+        ]
+        self.assertEqual(checker.find_violations(paths), paths)
+
     def test_unrelated_atlas_and_research_paths_are_allowed(self):
         paths = [
             "atlas/atlas-view/apps/web/public/nist/catalog.json",

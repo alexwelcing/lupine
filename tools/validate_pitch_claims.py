@@ -157,6 +157,7 @@ LEAK_ALLOWLIST: list[tuple] = [
     # The guard and its tests necessarily contain the patterns.
     ("tools/validate_pitch_claims.py", ALL_LEAK_RULES, "the guard's own patterns"),
     ("tools/test_validate_pitch_claims.py", ALL_LEAK_RULES, "test fixtures for the guard"),
+    ("tools/test_public_agent_artifacts.py", {"agent-worktree-path"}, "retired-artifact guard fixtures"),
 ]
 
 

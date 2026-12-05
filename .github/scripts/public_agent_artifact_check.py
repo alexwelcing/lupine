@@ -39,7 +39,12 @@ def find_violations(paths: Iterable[str]) -> list[str]:
     violations: list[str] = []
     for path in paths:
         normalized = _normalized(path)
-        if normalized in RETIRED_PATHS or normalized.startswith(RETIRED_PREFIXES):
+        components = normalized.split("/")
+        if (
+            ".worktrees" in components
+            or normalized in RETIRED_PATHS
+            or normalized.startswith(RETIRED_PREFIXES)
+        ):
             violations.append(path)
     return violations
 
