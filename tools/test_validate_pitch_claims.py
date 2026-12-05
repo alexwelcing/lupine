@@ -102,6 +102,21 @@ class LeakRuleTests(unittest.TestCase):
         # JSON-escaped form of the same path.
         self.assertIn("hermes-path", rules_hit("data/example.json", r'"C:\\Users\\x\\.hermes\\skills"'))
 
+    def test_inline_relative_worktree_path_is_flagged(self):
+        paths = [
+            ".worktrees/task-123/output.json",
+            ".WORKTREES/task-456/output.json",
+            r".worktrees\task-789\output.json",
+        ]
+        for path in paths:
+            with self.subTest(path=path):
+                text = "Local output: `" + path + "`"
+                self.assertIn("agent-worktree-path", rules_hit("docs/example.md", text))
+
+    def test_worktree_near_matches_are_not_flagged(self):
+        text = "archived.worktrees/output.json\narchived-worktrees/output.json\n"
+        self.assertNotIn("agent-worktree-path", rules_hit("docs/example.md", text))
+
     def test_ordinary_prose_is_not_flagged(self):
         clean = (
             "This creates tension between convenience and confidentiality.\n"
