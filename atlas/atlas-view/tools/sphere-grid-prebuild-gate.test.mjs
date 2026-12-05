@@ -108,6 +108,9 @@ test('all local and CI catalog rewrite entry points run the gate first', async (
   const rootPackage = JSON.parse(await readFile(path.join(atlasRoot, 'package.json'), 'utf8'));
   const webPackage = JSON.parse(await readFile(path.join(atlasRoot, 'apps/web/package.json'), 'utf8'));
   const workflow = await readFile(path.resolve(atlasRoot, '../../.github/workflows/atlas-view-ci.yml'), 'utf8');
+  const generator = await readFile(path.join(TOOLS, 'generate-sphere-grid-gallery.mjs'), 'utf8');
+
+  assert.match(generator, /runSphereGridPrebuildGate\(\)/, 'direct generator execution must not bypass the gate');
 
   for (const scriptName of ['generate:sphere-grid', 'generate:sphere-grid:assets']) {
     const script = rootPackage.scripts[scriptName];

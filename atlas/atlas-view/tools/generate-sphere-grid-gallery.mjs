@@ -17,6 +17,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { runSphereGridPrebuildGate } from './sphere-grid-prebuild-gate.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
@@ -289,6 +290,7 @@ async function updateGalleryData(trajectoryFile, metaFile) {
 }
 
 async function main() {
+  runSphereGridPrebuildGate();
   const withSnapshot = !process.argv.includes('--no-snapshot');
   const useExisting = process.argv.includes('--use-existing');
   const tempDir = path.join(REPO_ROOT, '.tmp-sphere-grid');
