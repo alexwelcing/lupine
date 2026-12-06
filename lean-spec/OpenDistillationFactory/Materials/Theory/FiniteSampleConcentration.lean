@@ -197,8 +197,7 @@ theorem empiricalSecondMoment_entrywise_concentration (μ : Measure Ω) [IsProba
     let c1 : NNReal := ⟨B ^ 4, by positivity⟩
     have h_eq : c0 = c1 := by
       have h0 : (c0 : ℝ) = B ^ 4 := hrange
-      have h1 : (c1 : ℝ) = B ^ 4 := by
-        simpa only [c1, NNReal.coe_mk]
+      have h1 : (c1 : ℝ) = B ^ 4 := by rfl
       exact_mod_cast h0.trans h1.symm
     rw [show ((‖(B ^ 2 - secondMoment X μ i j) - (-B ^ 2 - secondMoment X μ i j)‖₊ / 2) ^ 2 : NNReal) = c0 by rfl] at hZ_subG
     rw [h_eq] at hZ_subG
@@ -244,8 +243,7 @@ theorem empiricalSecondMoment_entrywise_concentration (μ : Measure Ω) [IsProba
     apply h2.trans
     have h_exp : -(↑n * ε) ^ 2 / (2 * ↑(∑ i : Fin n, c)) = -↑n * ε ^ 2 / (2 * B ^ 4) := by
       have hsum : ↑(∑ i : Fin n, c) = n * B ^ 4 := by
-        have hc : (c : ℝ) = B ^ 4 := by
-          simpa only [c, NNReal.coe_mk]
+        have hc : (c : ℝ) = B ^ 4 := by rfl
         rw [NNReal.coe_sum]
         simp_rw [hc]
         simp [Finset.sum_const, Finset.card_univ, Fintype.card_fin]
@@ -283,8 +281,7 @@ theorem empiricalSecondMoment_entrywise_concentration (μ : Measure Ω) [IsProba
     apply h2.trans
     have h_exp : -(↑n * ε) ^ 2 / (2 * ↑(∑ i : Fin n, c)) = -↑n * ε ^ 2 / (2 * B ^ 4) := by
       have hsum : ↑(∑ i : Fin n, c) = n * B ^ 4 := by
-        have hc : (c : ℝ) = B ^ 4 := by
-          simpa only [c, NNReal.coe_mk]
+        have hc : (c : ℝ) = B ^ 4 := by rfl
         rw [NNReal.coe_sum]
         simp_rw [hc]
         simp [Finset.sum_const, Finset.card_univ, Fintype.card_fin]
