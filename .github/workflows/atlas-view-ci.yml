@@ -48,6 +48,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Fail closed on sphere-grid catalog drift
+        run: node tools/sphere-grid-prebuild-gate.mjs
+
       - name: Build (tsc --noEmit per package + vite web bundle)
         run: pnpm build
 

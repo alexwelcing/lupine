@@ -44,6 +44,9 @@
     "verify:saved-views": "node tools/verify-saved-views.mjs",
     "verify:save-view-ui": "node tools/verify-save-view-ui.mjs",
     "analytics:report": "node tools/analytics-report.mjs",
+    "gate:sphere-grid": "node tools/sphere-grid-prebuild-gate.mjs",
+    "generate:sphere-grid": "node tools/sphere-grid-prebuild-gate.mjs && node tools/generate-sphere-grid-gallery.mjs",
+    "generate:sphere-grid:assets": "node tools/sphere-grid-prebuild-gate.mjs && node tools/generate-sphere-grid-gallery.mjs --no-snapshot",
     "lint": "turbo run lint",
     "clean": "turbo run clean"
   },
