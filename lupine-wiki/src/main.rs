@@ -57,7 +57,7 @@ enum Command {
     /// Render the static HTML/JS viewer
     Render {
         /// Output directory
-        #[arg(short, long, default_value = "~/.hermes/lupine-wiki")]
+        #[arg(short, long, default_value = "lupine-wiki-output")]
         output: String,
         /// Suppress output
         #[arg(short, long)]
@@ -85,7 +85,7 @@ enum Command {
     /// Export the wiki as a 3D molecular structure for lupi
     ExportMolecule {
         /// Output directory
-        #[arg(short, long, default_value = "~/.hermes/lupine-wiki")]
+        #[arg(short, long, default_value = "lupine-wiki-output")]
         output: String,
         /// Export only the named sphere
         #[arg(long)]

@@ -5,6 +5,8 @@ import { assertPublicLabels, privatePathReason } from './sphere-grid-label-polic
 import { assertPortableLabels as assertGeneratorLabels } from './generate-sphere-grid-gallery.mjs';
 import { assertPortableLabels as assertVerifierLabels } from './verify-sphere-grid-gallery.mjs';
 
+const hermesHome = '~/' + '.hermes';
+
 const rejectedPaths = [
   '.env',
   '.env.local',
@@ -14,8 +16,8 @@ const rejectedPaths = [
   'logs/worker.log',
   'custom/Hermes/WORKSPACES/t_private/result.json',
   'alternate\\attachments\\t_private\\secret.txt',
-  '~/.hermes/kanban/boards/lupine/logs/worker.log',
-  'node-hermes://file/~/.hermes/kanban/boards/lupine/attachments/t_private/secret.txt',
+  `${hermesHome}/kanban/boards/lupine/logs/worker.log`,
+  `node-hermes://file/${hermesHome}/kanban/boards/lupine/attachments/t_private/secret.txt`,
   '/home/alex/private/file.md',
   'node-sphere://file//home/alex/private/file.md',
   'C:\\Users\\alex\\private\\file.md',

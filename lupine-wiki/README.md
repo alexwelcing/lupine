@@ -27,8 +27,8 @@ Open the database, scan a project, and export the graph:
 use lupine_wiki::{WikiDb, Scanner, config::ScannerConfig};
 use std::path::PathBuf;
 
-let db = WikiDb::open(PathBuf::from("~/.hermes/lupine-wiki.db"))?;
-let scanner = Scanner::new(ScannerConfig::default(), PathBuf::from("/home/alex/Dev/lupine/lupine"));
+let db = WikiDb::open(PathBuf::from("lupine-wiki.db"))?;
+let scanner = Scanner::new(ScannerConfig::default(), std::env::current_dir()?);
 let result = scanner.scan()?;
 ```
 
@@ -37,7 +37,7 @@ Re-exported modules include `config`, `db`, `export_xyz`, `graph`, `layout`, `re
 ## Build
 
 ```bash
-cd /home/alex/Dev/lupine/lupine/lupine-wiki
+cd lupine-wiki
 cargo build --release
 ```
 
@@ -70,27 +70,27 @@ lupine-wiki tag <node-id> --status seed --owner media-maker
 
 ## Configuration
 
-The scanner reads `~/.hermes/lupine-wiki/scanner.yaml`. The project-local source of truth is `lupine-wiki/scanner.yaml`; it is copied to `~/.hermes/lupine-wiki/scanner.yaml` on install.
+The scanner reads `$HERMES_HOME/lupine-wiki/scanner.yaml`. The project-local source of truth is `lupine-wiki/scanner.yaml`; it is copied to `$HERMES_HOME/lupine-wiki/scanner.yaml` on install.
 
 ## Hermes integration
 
-- **Skill:** `~/.hermes/skills/lupine-wiki/SKILL.md` teaches agents how to maintain the wiki.
-- **Plugin:** `~/.hermes/plugins/lupine_sphere/` registers tools:
+- **Skill:** `$HERMES_HOME/skills/lupine-wiki/SKILL.md` teaches agents how to maintain the wiki.
+- **Plugin:** `$HERMES_HOME/plugins/lupine_sphere/` registers tools:
   - `wiki_scan`
   - `wiki_query`
   - `wiki_render`
   - `wiki_diff`
   - `wiki_tag`
   - `wiki_snapshots`
-- The plugin is enabled in `~/.hermes/config.yaml` under `plugins.enabled`.
+- The plugin is enabled in `$HERMES_HOME/config.yaml` under `plugins.enabled`.
 
 ## Cron
 
 A no-agent cron job `lupine-wiki-refresh` runs every hour to keep the wiki fresh:
 
-- Script: `~/.hermes/scripts/lupine-wiki-refresh.sh`
-- Job: `~/.hermes/cron/jobs.json`
+- Script: `$HERMES_HOME/scripts/lupine-wiki-refresh.sh`
+- Job: `$HERMES_HOME/cron/jobs.json`
 
 ## Viewer
 
-Open `~/.hermes/lupine-wiki/index.html` in a browser after running `lupine-wiki render`.
+Open `$HERMES_HOME/lupine-wiki/index.html` in a browser after running `lupine-wiki render`.

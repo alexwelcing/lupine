@@ -231,7 +231,10 @@ impl WikiDb {
         if status.is_some() {
             sql.push_str(" AND status = ?");
         }
-        sql.push_str(" ORDER BY sphere_id, kind, name");
+        // `id` is the stable unique tie-breaker. Without it, equal basenames
+        // inherit SQLite insertion order and make downstream atom indices and
+        // seeded layout positions depend on scan/database population order.
+        sql.push_str(" ORDER BY sphere_id, kind, name, id");
 
         let mut stmt = self.conn.prepare(&sql)?;
         let mut params: Vec<Box<dyn rusqlite::ToSql>> = Vec::new();

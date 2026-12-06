@@ -1,5 +1,5 @@
 # Lupine sphere-grid scanner configuration
-# Paths are resolved relative to LUPINE_WIKI_ROOT (/home/alex/Dev/lupine/lupine by default)
+# Paths are resolved relative to LUPINE_WIKI_ROOT (the repository root by default)
 # or as absolute paths. Use ~ for the home directory.
 
 spheres:

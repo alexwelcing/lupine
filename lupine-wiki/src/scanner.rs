@@ -175,6 +175,7 @@ impl Scanner {
         };
 
         if has_reserved_component(Path::new(&root.path))
+            || has_reserved_component(&root_path)
             || path_contains_symlink(
                 &root_path,
                 (!configured_path_is_absolute).then_some(self.project_root.as_path()),
@@ -672,6 +673,27 @@ spheres:
                 "{error:#}"
             );
         }
+    }
+
+    #[test]
+    fn relative_root_beneath_reserved_project_ancestry_fails_closed() {
+        let checkout = tempfile::tempdir().expect("checkout");
+        let private_project = checkout.path().join(".worktrees/private-card");
+        std::fs::create_dir_all(private_project.join("scan-root"))
+            .expect("create private project fixture");
+
+        let config: ScannerConfig = serde_yaml::from_str(
+            "spheres:\n  private:\n    name: Private\n    roots:\n      - path: scan-root\n        required: true\n        recursive: true\n",
+        )
+        .expect("parse root config");
+        let error = match Scanner::new(config, private_project).scan() {
+            Err(error) => error,
+            Ok(_) => panic!("root beneath reserved project ancestry must fail closed"),
+        };
+        assert!(
+            format!("{error:#}").contains("excluded scan root"),
+            "{error:#}"
+        );
     }
 
     #[cfg(unix)]
