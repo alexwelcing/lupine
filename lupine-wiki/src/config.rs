@@ -151,4 +151,22 @@ mod tests {
         assert_eq!(ledger_roots, ["../lupine-ledger"]);
         assert!(config.spheres["lupine-ledger"].roots[0].required);
     }
+
+    #[test]
+    fn project_scanner_does_not_inventory_private_configuration_or_operations() {
+        let config: ScannerConfig = serde_yaml::from_str(include_str!("../scanner.yaml")).unwrap();
+        let configured_roots: Vec<_> = config
+            .spheres
+            .values()
+            .flat_map(|sphere| sphere.roots.iter())
+            .map(|root| root.path.to_ascii_lowercase())
+            .collect();
+
+        assert!(
+            configured_roots
+                .iter()
+                .all(|root| !root.starts_with("~/.hermes/") && !root.starts_with("/home/")),
+            "local Hermes or home-directory scanner roots must not be published: {configured_roots:?}"
+        );
+    }
 }

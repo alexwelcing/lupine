@@ -1,0 +1,43 @@
+{
+  "schema": "lupine.sphere-grid-gallery.v1",
+  "graph": {
+    "spheres": 7,
+    "nodes": 3254,
+    "edges": 6491,
+    "labels": 3254
+  },
+  "required_sources": [
+    {
+      "sphere": "lupine-science",
+      "kind": "repo",
+      "root": "lupine-rhizo"
+    }
+  ],
+  "artifacts": {
+    "xyz": {
+      "path": "sphere-grid.xyz",
+      "bytes": 139962,
+      "sha256": "bf5d0962362ebc2f82e50e5ed6c2ac71f16fe6c80569547f5031a2dc5534f666"
+    },
+    "data": {
+      "path": "sphere-grid.data",
+      "bytes": 223700,
+      "sha256": "9121aea11055e9657d84762ee4849d251bba39f4268ae990444f8a3f15972572"
+    },
+    "lammpstrj": {
+      "path": "sphere-grid.lammpstrj",
+      "bytes": 152494,
+      "sha256": "8f9c8efe96882be00a9f6b66e07b52fd92e337c0a4c1c18b0c530e77f4824399"
+    },
+    "molecule": {
+      "path": "sphere-grid.molecule.json",
+      "bytes": 1953,
+      "sha256": "36ee43ec5501c1bc2c7696e72406cbaa484edd68788ae782f8b3a43e08225c56"
+    },
+    "labels": {
+      "path": "sphere-grid.labels.json",
+      "bytes": 3086713,
+      "sha256": "d240fcf081e749864dc1ec0d2fb61e582ea09fb2f3249982900ac7ffeaf90c13"
+    }
+  }
+}
