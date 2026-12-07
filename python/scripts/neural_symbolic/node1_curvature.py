@@ -43,7 +43,7 @@ from ase.build import bulk
 
 _HERE = Path(__file__).resolve()
 sys.path.insert(0, str(_HERE.parents[1]))  # scripts/  -> neural_symbolic importable
-from lean_evidence import ProvenanceError  # noqa: E402
+from lean_evidence import LeanEvidencePins, ProvenanceError, load_pins  # noqa: E402
 from neural_symbolic.payload import CurvatureBoundaryPayload, CurvatureSample  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
@@ -94,7 +94,7 @@ def _load_chgnet():
     return CHGNetCalculator(use_device="cuda")
 
 
-def _analyze(model_id: str, calc) -> CurvatureBoundaryPayload:
+def _analyze(model_id: str, calc, pins: LeanEvidencePins) -> CurvatureBoundaryPayload:
     base = _ni_cell()
     samples: list[CurvatureSample] = []
     for g in SHEAR_SWEEP:
@@ -126,6 +126,7 @@ def _analyze(model_id: str, calc) -> CurvatureBoundaryPayload:
         verdict = "reject"
 
     return CurvatureBoundaryPayload.from_measurement(
+        pins=pins,
         model_id=model_id,
         structure_id="Ni-fcc-shear-sweep",
         reference_gpa=REF_C44_GPA,
@@ -141,6 +142,11 @@ def _analyze(model_id: str, calc) -> CurvatureBoundaryPayload:
 
 
 def main() -> int:
+    try:
+        pins = load_pins()
+    except ProvenanceError as exc:
+        log.error("Lean evidence refused: %s", exc)
+        return 2
     if not torch.cuda.is_available():
         log.error("CUDA unavailable — Node 1 targets the GPU.")
         return 2
@@ -163,11 +169,7 @@ def main() -> int:
     for model_id, loader in loaders.items():
         log.info("loading %s on GPU ...", model_id)
         calc = loader()
-        try:
-            payloads[model_id] = _analyze(model_id, calc)
-        except ProvenanceError as exc:
-            log.error("Lean evidence refused: %s", exc)
-            return 2
+        payloads[model_id] = _analyze(model_id, calc, pins)
         del calc
         torch.cuda.empty_cache()
 

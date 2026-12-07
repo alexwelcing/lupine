@@ -25,6 +25,7 @@ import sys
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 _HERE = Path(__file__).resolve()
 _REPO = _HERE.parents[1]
@@ -141,7 +142,6 @@ def main(argv: list[str]) -> int:
         )
 
     # ---- Lean atlas: one decidable theorem per pairing (verdict) + accelerate wins ----
-    LEAN_OUT.mkdir(parents=True, exist_ok=True)
     theorem_names: list[tuple[str, str]] = []  # (full_name, module)
     by_mat: dict[str, list[str]] = defaultdict(list)
     for r in rows_out:
@@ -173,7 +173,7 @@ def main(argv: list[str]) -> int:
             by_mat[r["material"]].append(athm)
             theorem_names.append((f"Lupine.DistillAtlas.{_safe(r['material'])}.{aname}", f"Lupine.DistillAtlas.{_safe(r['material'])}"))
 
-    verified = 0
+    sources = {}
     for mat, thms in by_mat.items():
         ns = f"Lupine.DistillAtlas.{_safe(mat)}"
         src = (
@@ -181,20 +181,31 @@ def main(argv: list[str]) -> int:
             f"   Material lane: {mat}. Decidable Nat facts (error x1000) — 0 sorry. -/\n\n"
             f"namespace {ns}\n\n" + "\n".join(thms) + f"\nend {ns}\n"
         )
-        lf = LEAN_OUT / f"{_safe(mat)}.lean"
-        lf.write_text(src, encoding="utf-8")
-        try:
-            rc = subprocess.run(["lean", str(lf)], cwd=str(LEAN_SPEC), capture_output=True, text=True, timeout=120)
-            ok = rc.returncode == 0 and "sorry" not in (rc.stdout + rc.stderr).lower()
-        except Exception:
-            ok = False
-        verified += 1 if ok else 0
-        print(f"[{'OK' if ok else '!!'}] lean {lf.relative_to(_REPO)} ({len(thms)} theorems)")
+        name = f"{_safe(mat)}.lean"
+        if name in sources:
+            print(f"Duplicate Lean lane filename: {name}", file=sys.stderr)
+            return 1
+        sources[name] = src
+
+    with TemporaryDirectory() as staging:
+        for name, src in sources.items():
+            lf = Path(staging) / name
+            lf.write_text(src, encoding="utf-8")
+            try:
+                rc = subprocess.run(["lean", str(lf)], cwd=str(LEAN_SPEC), capture_output=True, text=True, timeout=120)
+                ok = rc.returncode == 0 and "sorry" not in (rc.stdout + rc.stderr).lower()
+            except (OSError, subprocess.SubprocessError):
+                ok = False
+            if not ok:
+                print(f"Lean verification failed for {name}; previous evidence left intact", file=sys.stderr)
+                return 1
+            print(f"[OK] lean {name}")
+    LEAN_OUT.mkdir(parents=True, exist_ok=True)
+    for name, src in sources.items():
+        (LEAN_OUT / name).write_text(src, encoding="utf-8")
+    verified = len(sources)
 
     # ---- seed ----
-    if verified != len(by_mat):
-        print("Lean verification failed; seed not written", file=sys.stderr)
-        return 1
     SEED.parent.mkdir(parents=True, exist_ok=True)
     SEED.write_text(
         pins.seed_header() + "\n".join(

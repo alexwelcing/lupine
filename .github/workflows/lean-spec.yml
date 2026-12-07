@@ -47,6 +47,17 @@ jobs:
         run: |
           curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Check generated Lean evidence provenance
+        env:
+          REQUIRE_LEAN: '1'
+        run: |
+          git ls-files --error-unmatch lean-spec/lake-manifest.json
+          python -m pip install ./python pytest
+          python -m pytest -q tools/test_lean_evidence.py python/tests/neural_symbolic
 
       - name: Cache Lake build
         uses: actions/cache@v4
@@ -65,11 +76,3 @@ jobs:
       - name: Check for sorries
         working-directory: lean-spec
         run: sh scripts/check_no_sorry.sh OpenDistillationFactory
-      - name: Install Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Check generated Lean evidence provenance
-        run: |
-          python -m pip install ./python pytest
-          python -m pytest -q tools/test_lean_evidence.py python/tests/neural_symbolic

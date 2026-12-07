@@ -41,6 +41,9 @@ def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 def load_pins(lean_spec: Path = LEAN_SPEC) -> LeanEvidencePins:
     """Require the resolved manifest to match both direct Lake declarations."""
+    shadow = lean_spec / "lakefile.lean"
+    if shadow.exists() or shadow.is_symlink():
+        raise ProvenanceError(f"unsupported Lake configuration: {shadow} overrides lakefile.toml")
     try:
         try:
             import tomllib
@@ -70,6 +73,7 @@ def load_pins(lean_spec: Path = LEAN_SPEC) -> LeanEvidencePins:
         if (not isinstance(rev, str) or not re.fullmatch(GIT_SHA, rev)
                 or pkg.get("type") != "git" or pkg.get("url") != url
                 or pkg.get("inputRev") != rev or pkg.get("inherited") is not False
+                or "path" in requirement
                 or pkg.get("subDir") is not None or requirement.get("subDir") is not None
                 or pkg.get("name") not in aliases or requirement.get("name") != pkg.get("name")
                 or requirement.get("git") != url or requirement.get("rev") != rev):

@@ -66,9 +66,10 @@ class CurvatureBoundaryPayload(BaseModel):
     mathlib_revision: str = Field(pattern=f"^{GIT_SHA}$")
 
     @classmethod
-    def from_measurement(cls, **measurement) -> "CurvatureBoundaryPayload":
+    def from_measurement(cls, *, pins: LeanEvidencePins | None = None, **measurement) -> "CurvatureBoundaryPayload":
         """Stamp new measurements; ordinary validation preserves historical pins."""
-        pins = load_pins(LEAN_SPEC)
+        if pins is None:
+            pins = load_pins(LEAN_SPEC)
         return cls(atlas_revision=pins.atlas_revision, mathlib_revision=pins.mathlib_revision,
                    **measurement)
 

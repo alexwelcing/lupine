@@ -14,6 +14,8 @@ OTLP relay URL is configured. Node 3 is checked by synthesizing the Lean theorem
 from __future__ import annotations
 
 import json
+import os
+import shutil
 from pathlib import Path
 
 import pytest
@@ -70,6 +72,8 @@ def test_new_payload_and_synthesis_use_reviewed_pins(tmp_path, monkeypatch) -> N
     assert attrs["lupine.build.atlas_revision"] == fresh.atlas_revision
     assert attrs["lupine.build.mathlib_revision"] == fresh.mathlib_revision
 
+    if shutil.which("lean") is None and os.environ.get("REQUIRE_LEAN") != "1":
+        pytest.skip("lean toolchain not on PATH")
     (tmp_path / "node1_fresh.json").write_text(fresh.model_dump_json(), encoding="utf-8")
     monkeypatch.setattr(node3_lean_synth, "PAYLOAD_DIR", tmp_path)
     monkeypatch.setattr(node3_lean_synth, "LEAN_OUT_DIR", tmp_path / "proofs")
@@ -240,7 +244,7 @@ def test_node3_synthesized_lean_compiles(
     lean_file.write_text(lean_source, encoding="utf-8")
 
     ok, diagnostics = node3_lean_synth.verify(lean_file)
-    if not ok and "lean executable not found" in diagnostics:
+    if not ok and "lean executable not found" in diagnostics and os.environ.get("REQUIRE_LEAN") != "1":
         pytest.skip("lean toolchain not on PATH in this environment")
     assert ok is True, f"synthesized Lean failed to verify: {diagnostics!r}"
     assert "sorry" not in diagnostics.lower()

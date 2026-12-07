@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import sqlite3
 from pathlib import Path
 
@@ -35,6 +37,8 @@ def writer(request, tmp_path, monkeypatch):
 
 
 def test_seed_uses_current_revision_and_preserves_historical_identity(writer):
+    if shutil.which("lean") is None and os.environ.get("REQUIRE_LEAN") != "1":
+        pytest.skip("lean toolchain not on PATH")
     module, args = writer
     assert module.main(args) == 0
     seed = module.SEED.read_text()
@@ -61,7 +65,7 @@ def test_missing_manifest_does_not_write_evidence(writer, tmp_path, monkeypatch)
     assert not module.LEAN_OUT.exists()
 
 
-@pytest.mark.parametrize("invalid", ["stale", "duplicate", "malformed", "missing_mathlib"])
+@pytest.mark.parametrize("invalid", ["stale", "duplicate", "malformed", "missing_mathlib", "path", "shadow"])
 def test_bad_manifest_does_not_write_evidence(invalid, writer, tmp_path, monkeypatch):
     module, args = writer
     source = REPO / "lean-spec"
@@ -74,8 +78,12 @@ def test_bad_manifest_does_not_write_evidence(invalid, writer, tmp_path, monkeyp
         data["packages"].append({**atlas, "name": "Atlas"})
     elif invalid == "malformed":
         atlas["rev"] = "main"
-    else:
+    elif invalid == "missing_mathlib":
         data["packages"] = [p for p in data["packages"] if p["name"] != "mathlib"]
+    elif invalid == "path":
+        config = config.replace('name = "atlas"', 'name = "atlas"\npath = "../atlas-dev"')
+    else:
+        (tmp_path / "lakefile.lean").write_text("import Lake\n", encoding="utf-8")
     (tmp_path / "lakefile.toml").write_text(config, encoding="utf-8")
     (tmp_path / "lake-manifest.json").write_text(json.dumps(data), encoding="utf-8")
     # Keep a valid toolchain file so a skipped pin check cannot pass this test.
@@ -102,3 +110,21 @@ def test_toolchain_mismatch_does_not_write_evidence(writer, monkeypatch):
     assert module.main(args) == 2
     assert not module.SEED.exists()
     assert not module.LEAN_OUT.exists()
+
+
+def test_failed_atlas_proof_preserves_previous_artifacts(tmp_path, monkeypatch):
+    module = mlip_distill_atlas
+    monkeypatch.setattr(module, "LEAN_OUT", tmp_path / "proofs")
+    monkeypatch.setattr(module, "SEED", tmp_path / "seed.sql")
+    monkeypatch.setattr(module, "REPORT", tmp_path / "report.md")
+    module.LEAN_OUT.mkdir()
+    old_files = [module.LEAN_OUT / "test.lean", module.SEED, module.REPORT]
+    for path in old_files:
+        path.write_text("previous evidence", encoding="utf-8")
+    cells = [module.Cell("test", "baseline", "row", "model", 1.0, "eV", None, None, 0, 0),
+             module.Cell("test", "distill_accuracy", "row", "model", 0.5, "eV", None, None, 0, 0)]
+    monkeypatch.setattr(module, "_load", lambda *_: cells)
+    monkeypatch.setattr(module, "require_lean_toolchain", lambda _: None)
+    monkeypatch.setattr(module.subprocess, "run", lambda cmd, **_: module.subprocess.CompletedProcess(cmd, 1, "", "failure"))
+    assert module.main(["test=unused"]) == 1
+    assert all(path.read_text(encoding="utf-8") == "previous evidence" for path in old_files)
