@@ -43,6 +43,7 @@ from ase.build import bulk
 
 _HERE = Path(__file__).resolve()
 sys.path.insert(0, str(_HERE.parents[1]))  # scripts/  -> neural_symbolic importable
+from lean_evidence import ProvenanceError  # noqa: E402
 from neural_symbolic.payload import CurvatureBoundaryPayload, CurvatureSample  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
@@ -124,7 +125,7 @@ def _analyze(model_id: str, calc) -> CurvatureBoundaryPayload:
     else:
         verdict = "reject"
 
-    return CurvatureBoundaryPayload(
+    return CurvatureBoundaryPayload.from_measurement(
         model_id=model_id,
         structure_id="Ni-fcc-shear-sweep",
         reference_gpa=REF_C44_GPA,
@@ -162,7 +163,11 @@ def main() -> int:
     for model_id, loader in loaders.items():
         log.info("loading %s on GPU ...", model_id)
         calc = loader()
-        payloads[model_id] = _analyze(model_id, calc)
+        try:
+            payloads[model_id] = _analyze(model_id, calc)
+        except ProvenanceError as exc:
+            log.error("Lean evidence refused: %s", exc)
+            return 2
         del calc
         torch.cuda.empty_cache()
 

@@ -14,9 +14,12 @@ negative constraint Node 3 turns into a machine-checked Lean theorem.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
+
+from lean_evidence import GIT_SHA, LEAN_SPEC, LeanEvidencePins, ProvenanceError, load_pins
 
 Verdict = Literal["promote", "review", "reject"]
 
@@ -59,8 +62,19 @@ class CurvatureBoundaryPayload(BaseModel):
     samples: tuple[CurvatureSample, ...] = Field(default_factory=tuple)
 
     # OpenInference provenance (Node 2 stamps these onto the span).
-    atlas_revision: str = Field(default="c5a10f1a95de31e5476484c8bb3856ee7f164ea0")
-    mathlib_revision: str = Field(default="8a178386ffc0f5fef0b77738bb5449d50efeea95")
+    atlas_revision: str = Field(pattern=f"^{GIT_SHA}$")
+    mathlib_revision: str = Field(pattern=f"^{GIT_SHA}$")
+
+    @classmethod
+    def from_measurement(cls, **measurement) -> "CurvatureBoundaryPayload":
+        """Stamp new measurements; ordinary validation preserves historical pins."""
+        pins = load_pins(LEAN_SPEC)
+        return cls(atlas_revision=pins.atlas_revision, mathlib_revision=pins.mathlib_revision,
+                   **measurement)
+
+    def require_pins(self, pins: LeanEvidencePins) -> None:
+        if (self.atlas_revision, self.mathlib_revision) != (pins.atlas_revision, pins.mathlib_revision):
+            raise ProvenanceError("payload ATLAS/Mathlib revisions do not match the local Lake manifest")
 
     def lean_theorem_name(self) -> str:
         """Deterministic, valid Lean identifier for the synthesized theorem."""
@@ -71,4 +85,17 @@ class CurvatureBoundaryPayload(BaseModel):
         return f"shear_manifold_invalid_{safe_model}_beyond_{suffix}"
 
 
-__all__ = ["Verdict", "CurvatureSample", "CurvatureBoundaryPayload"]
+def load_current_payloads(paths: list[Path], pins: LeanEvidencePins) -> list[CurvatureBoundaryPayload]:
+    """Validate the entire input batch before any new artifacts are emitted."""
+    payloads = []
+    for path in paths:
+        try:
+            payload = CurvatureBoundaryPayload.model_validate_json(path.read_text(encoding="utf-8"))
+            payload.require_pins(pins)
+        except (OSError, ValueError) as exc:
+            raise ProvenanceError(f"{path}: {exc}") from exc
+        payloads.append(payload)
+    return payloads
+
+
+__all__ = ["Verdict", "CurvatureSample", "CurvatureBoundaryPayload", "load_current_payloads"]

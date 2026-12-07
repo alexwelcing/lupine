@@ -18,7 +18,6 @@ Run (any python; needs the lean toolchain on PATH for verification):
 
 from __future__ import annotations
 
-import json
 import logging
 import subprocess
 import sys
@@ -26,7 +25,8 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve()
 sys.path.insert(0, str(_HERE.parents[1]))
-from neural_symbolic.payload import CurvatureBoundaryPayload  # noqa: E402
+from lean_evidence import ProvenanceError, load_pins, require_lean_toolchain  # noqa: E402
+from neural_symbolic.payload import CurvatureBoundaryPayload, load_current_payloads  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
 log = logging.getLogger("node3")
@@ -103,17 +103,12 @@ end {ns}
     return safe, src, [f"{ns}.{boundary_thm}", f"{ns}.{verdict_thm}"]
 
 
-def _lean_exe() -> str:
-    # Prefer the project toolchain (v4.29.0); core-Lean files compile under any.
-    return "lean"
-
-
 def verify(lean_file: Path) -> tuple[bool, str]:
     """Compile a standalone core-Lean file; success == rc 0 and no diagnostics."""
     try:
         proc = subprocess.run(
-            [_lean_exe(), str(lean_file)],
-            cwd=str(LEAN_SPEC_DIR),  # cwd inside lean-spec -> elan selects v4.29.0
+            ["lean", str(lean_file)],
+            cwd=str(LEAN_SPEC_DIR),  # elan selects the project toolchain
             capture_output=True,
             text=True,
             timeout=180,
@@ -129,6 +124,13 @@ def main() -> int:
     if not payload_files:
         log.error("no Node 1 payloads in %s — run node1_curvature.py first.", PAYLOAD_DIR)
         return 2
+    try:
+        pins = load_pins(LEAN_SPEC_DIR)
+        payloads = load_current_payloads(payload_files, pins)
+        require_lean_toolchain(LEAN_SPEC_DIR)
+    except ProvenanceError as exc:
+        log.error("Lean evidence refused: %s", exc)
+        return 2
     LEAN_OUT_DIR.mkdir(parents=True, exist_ok=True)
     log.info("=" * 80)
     log.info("NODE 3 — Lean 4 theorem synthesis from %d GPU payload(s)", len(payload_files))
@@ -136,8 +138,7 @@ def main() -> int:
 
     seed_rows: list[str] = []
     verified_any = False
-    for pf in payload_files:
-        p = CurvatureBoundaryPayload.model_validate_json(pf.read_text(encoding="utf-8"))
+    for p in payloads:
         safe, src, names = generate_lean(p)
         lean_file = LEAN_OUT_DIR / f"{safe.capitalize()}ShearBound.lean"
         lean_file.write_text(src, encoding="utf-8")
@@ -160,6 +161,7 @@ def main() -> int:
     ATLAS_SEED.write_text(
         "-- atlas_theorems seed rows authored by the neural-symbolic loop (Node 3).\n"
         "-- Apply with: wrangler d1 execute glim-ledger --file=atlas_theorems_seed.sql\n"
+        + pins.seed_header()
         + "\n".join(seed_rows)
         + "\n",
         encoding="utf-8",

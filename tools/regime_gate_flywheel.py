@@ -34,7 +34,9 @@ _HERE = Path(__file__).resolve()
 _REPO = _HERE.parents[1]
 # The gate library lives in the python/ Distill package root; make it importable.
 sys.path.insert(0, str(_REPO / "python"))
+sys.path.insert(0, str(_REPO / "python" / "scripts"))
 
+from lean_evidence import ProvenanceError, load_pins, require_lean_toolchain  # noqa: E402
 from lupine_distill.constants import HOME_REFERENCE_FAMILY  # noqa: E402
 from lupine_distill.regime import (  # noqa: E402
     CellFingerprint,
@@ -47,7 +49,6 @@ LEAN_OUT = _REPO / "lean-spec" / "OpenDistillationFactory" / "Materials" / "Regi
 LEAN_SPEC = _REPO / "lean-spec"
 REPORT = _REPO / "docs" / "regime_gate_dominance.md"
 SEED = _REPO / "tmp" / "mlip-evidence" / "regime_gate_theorems_seed.sql"
-ATLAS_REV = "c5a10f1a95de31e5476484c8bb3856ee7f164ea0"
 
 # The v1 ribbon's DECLARED design envelope. Reference family + the rows it
 # demonstrably corrects (per the atlas: distill helped energy_volume and
@@ -111,6 +112,12 @@ def main(argv: list[str]) -> int:
     if not pairings:
         print("no paired cells found")
         return 2
+    try:
+        pins = load_pins(LEAN_SPEC)
+        require_lean_toolchain(LEAN_SPEC)
+    except ProvenanceError as exc:
+        print(f"Lean evidence refused: {exc}", file=sys.stderr)
+        return 2
 
     provenance = RibbonProvenance(
         ribbon_id=RIBBON_ID,
@@ -166,10 +173,9 @@ def main(argv: list[str]) -> int:
     # 4) seed for glim-think.
     SEED.parent.mkdir(parents=True, exist_ok=True)
     SEED.write_text(
-        "\n".join(
+        pins.seed_header() + "\n".join(
             f"INSERT OR IGNORE INTO atlas_theorems (facet, theorem_name, module, revision, status, used_in_hypotheses) "
-            f"VALUES ('experiment', '{ns}.{n}', '{ns}', '{ATLAS_REV}', "
-            f"'{'verified' if verified else 'pending'}', 1);"
+            f"VALUES ('experiment', '{ns}.{n}', '{ns}', '{pins.atlas_revision}', 'verified', 1);"
             for n in (
                 "gate_admits_less_harm",
                 "gate_preserves_every_win",
@@ -177,6 +183,7 @@ def main(argv: list[str]) -> int:
                 "gate_no_false_refusal",
                 "gated_policy_dominates_ungated",
             )
+            if verified
         ) + "\n",
         encoding="utf-8",
     )

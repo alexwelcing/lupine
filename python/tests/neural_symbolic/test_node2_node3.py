@@ -32,6 +32,56 @@ def _load_payload() -> CurvatureBoundaryPayload:
     return CurvatureBoundaryPayload.model_validate_json(FIXTURE.read_text(encoding="utf-8"))
 
 
+def test_missing_payload_revisions_are_not_backfilled() -> None:
+    data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    del data["atlas_revision"], data["mathlib_revision"]
+    with pytest.raises(ValueError, match="atlas_revision"):
+        CurvatureBoundaryPayload.model_validate(data)
+
+
+@pytest.mark.parametrize("node", [node2_relay, node3_lean_synth])
+def test_active_loop_refuses_historical_payload_before_creating_outputs(
+    node, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    (tmp_path / "node1_old.json").write_bytes(FIXTURE.read_bytes())
+    monkeypatch.setattr(node, "PAYLOAD_DIR", tmp_path)
+    monkeypatch.setattr(node, "_REPO", tmp_path)
+    output = tmp_path / "out"
+    if node is node2_relay:
+        monkeypatch.delenv("PHOENIX_OTLP_RELAY_URL", raising=False)
+        monkeypatch.setattr(node, "RELAY_OUT", output)
+    else:
+        monkeypatch.setattr(node, "LEAN_OUT_DIR", output)
+        monkeypatch.setattr(node, "ATLAS_SEED", output / "seed.sql")
+    assert node.main() == 2
+    assert not output.exists()
+
+
+def test_new_payload_and_synthesis_use_reviewed_pins(tmp_path, monkeypatch) -> None:
+    historical = _load_payload()
+    measurement = historical.model_dump(exclude={"atlas_revision", "mathlib_revision"})
+    fresh = CurvatureBoundaryPayload.from_measurement(**measurement)
+    manifest = node3_lean_synth.LEAN_SPEC_DIR / "lake-manifest.json"
+    packages = {p["name"]: p["rev"] for p in json.loads(manifest.read_text(encoding="utf-8"))["packages"]}
+    assert fresh.atlas_revision == packages["atlas"]
+    assert fresh.mathlib_revision == packages["mathlib"]
+    assert historical.atlas_revision == "c5a10f1a95de31e5476484c8bb3856ee7f164ea0"
+    attrs = node2_relay.span_attributes(fresh)
+    assert attrs["lupine.build.atlas_revision"] == fresh.atlas_revision
+    assert attrs["lupine.build.mathlib_revision"] == fresh.mathlib_revision
+
+    (tmp_path / "node1_fresh.json").write_text(fresh.model_dump_json(), encoding="utf-8")
+    monkeypatch.setattr(node3_lean_synth, "PAYLOAD_DIR", tmp_path)
+    monkeypatch.setattr(node3_lean_synth, "LEAN_OUT_DIR", tmp_path / "proofs")
+    monkeypatch.setattr(node3_lean_synth, "ATLAS_SEED", tmp_path / "seed.sql")
+    monkeypatch.setattr(node3_lean_synth, "_REPO", tmp_path)
+    assert node3_lean_synth.main() == 0
+    seed = (tmp_path / "seed.sql").read_text(encoding="utf-8")
+    assert f"'{fresh.atlas_revision}', 'verified'" in seed
+    assert f"-- mathlib_revision: {fresh.mathlib_revision}" in seed
+    assert historical.atlas_revision not in seed
+
+
 @pytest.fixture()
 def payload() -> CurvatureBoundaryPayload:
     return _load_payload()
@@ -116,7 +166,9 @@ def test_node2_main_degrade_mode_writes_span_artifact(
     relay_out = payload_dir / "relay_out"
     payload_dir.mkdir(parents=True)
     # Seed a Node-1-style payload file (the breach the relay should pick up).
-    (payload_dir / "node1_test.json").write_text(payload.model_dump_json(), encoding="utf-8")
+    measurement = payload.model_dump(exclude={"atlas_revision", "mathlib_revision"})
+    current = CurvatureBoundaryPayload.from_measurement(**measurement)
+    (payload_dir / "node1_test.json").write_text(current.model_dump_json(), encoding="utf-8")
 
     monkeypatch.setattr(node2_relay, "PAYLOAD_DIR", payload_dir)
     monkeypatch.setattr(node2_relay, "RELAY_OUT", relay_out)

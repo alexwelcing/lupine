@@ -28,11 +28,13 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve()
 _REPO = _HERE.parents[1]
+sys.path.insert(0, str(_REPO / "python" / "scripts"))
+from lean_evidence import ProvenanceError, load_pins, require_lean_toolchain  # noqa: E402
+
 LEAN_OUT = _REPO / "lean-spec" / "OpenDistillationFactory" / "Materials" / "DistillAtlas"
 LEAN_SPEC = _REPO / "lean-spec"
 REPORT = _REPO / "docs" / "distill_improvement_atlas.md"
 SEED = _REPO / "tmp" / "mlip-evidence" / "distill_atlas_theorems_seed.sql"
-ATLAS_REV = "c5a10f1a95de31e5476484c8bb3856ee7f164ea0"
 
 
 @dataclass(frozen=True)
@@ -93,6 +95,12 @@ def main(argv: list[str]) -> int:
         cells += _load(label, Path(path))
     if not cells:
         print("no cells found")
+        return 2
+    try:
+        pins = load_pins(LEAN_SPEC)
+        require_lean_toolchain(LEAN_SPEC)
+    except ProvenanceError as exc:
+        print(f"Lean evidence refused: {exc}", file=sys.stderr)
         return 2
 
     # index: (material,row,mlip) -> {variant: Cell}
@@ -184,11 +192,14 @@ def main(argv: list[str]) -> int:
         print(f"[{'OK' if ok else '!!'}] lean {lf.relative_to(_REPO)} ({len(thms)} theorems)")
 
     # ---- seed ----
+    if verified != len(by_mat):
+        print("Lean verification failed; seed not written", file=sys.stderr)
+        return 1
     SEED.parent.mkdir(parents=True, exist_ok=True)
     SEED.write_text(
-        "\n".join(
+        pins.seed_header() + "\n".join(
             f"INSERT OR IGNORE INTO atlas_theorems (facet, theorem_name, module, revision, status, used_in_hypotheses) "
-            f"VALUES ('experiment', '{n}', '{m}', '{ATLAS_REV}', 'verified', 1);"
+            f"VALUES ('experiment', '{n}', '{m}', '{pins.atlas_revision}', 'verified', 1);"
             for n, m in theorem_names
         ) + "\n",
         encoding="utf-8",
