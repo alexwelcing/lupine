@@ -81,6 +81,13 @@ sorry**. Both models' modules verified (4 theorems total), and a 4-row `atlas_th
 seed (`status='verified'`) is emitted for glim-think to ingest:
 `tmp/neural_symbolic/atlas_theorems_seed.sql`.
 
+New Node 1 payloads carry the ATLAS and Mathlib commits from this checkout's
+`lean-spec/lake-manifest.json`, checked against `lean-spec/lakefile.toml`. Nodes 2
+and 3 refuse a batch with missing or mismatched pins instead of relabeling it;
+keep older payloads as historical records and generate fresh inputs for the
+current checkout. New seeds keep the ATLAS commit in the ledger's `revision`
+column and record both commits in the SQL header.
+
 ## Node 4 — the widening: full curvature (phonon Hessian) [`node4_hessian.py`]
 
 The documented next step, executed. Past the single secant C44 to the **full 3N×3N atomic

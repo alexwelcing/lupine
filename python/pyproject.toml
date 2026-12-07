@@ -9,6 +9,7 @@ description = "Python benchmark, uplift, regime, and ODF contracts for Lupine Di
 requires-python = ">=3.10"
 dependencies = [
     "pydantic>=2.0",
+    "tomli>=2.0; python_version < '3.11'",
     "numpy>=1.26",
     "ase>=3.28",
     "requests>=2.32",

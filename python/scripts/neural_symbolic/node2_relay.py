@@ -30,7 +30,8 @@ from pathlib import Path
 
 _HERE = Path(__file__).resolve()
 sys.path.insert(0, str(_HERE.parents[1]))
-from neural_symbolic.payload import CurvatureBoundaryPayload  # noqa: E402
+from lean_evidence import ProvenanceError, load_pins  # noqa: E402
+from neural_symbolic.payload import CurvatureBoundaryPayload, load_current_payloads  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
 log = logging.getLogger("node2")
@@ -84,7 +85,11 @@ def main() -> int:
     if not payload_files:
         log.error("no Node 1 payloads in %s — run node1_curvature.py first.", PAYLOAD_DIR)
         return 2
-    payloads = [CurvatureBoundaryPayload.model_validate_json(pf.read_text(encoding="utf-8")) for pf in payload_files]
+    try:
+        payloads = load_current_payloads(payload_files, load_pins())
+    except ProvenanceError as exc:
+        log.error("Lean evidence refused: %s", exc)
+        return 2
     breaches = [p for p in payloads if p.verdict == "reject"]
 
     url = os.environ.get("PHOENIX_OTLP_RELAY_URL")

@@ -1,18 +1,30 @@
 name: lean-spec
 
-# Formal verification gate. Heavy and cache-dependent, so it is path-filtered to
-# lean-spec changes and manually triggered rather than running on every PR.
+# Formal verification gate. Heavy and cache-dependent, so it is path-filtered
+# to Lean and evidence-generator changes rather than running on every PR.
 
 on:
   push:
     branches: [main]
     paths:
       - 'lean-spec/**'
+      - 'python/scripts/lean_evidence.py'
+      - 'python/scripts/neural_symbolic/**'
+      - 'python/tests/neural_symbolic/**'
+      - 'tools/mlip_distill_atlas.py'
+      - 'tools/regime_gate_flywheel.py'
+      - 'tools/test_lean_evidence.py'
       - '.github/workflows/lean-spec.yml'
   pull_request:
     branches: [main]
     paths:
       - 'lean-spec/**'
+      - 'python/scripts/lean_evidence.py'
+      - 'python/scripts/neural_symbolic/**'
+      - 'python/tests/neural_symbolic/**'
+      - 'tools/mlip_distill_atlas.py'
+      - 'tools/regime_gate_flywheel.py'
+      - 'tools/test_lean_evidence.py'
       - '.github/workflows/lean-spec.yml'
   workflow_dispatch:
 
@@ -35,6 +47,20 @@ jobs:
         run: |
           curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned Lean toolchain
+        working-directory: lean-spec
+        run: lean --version
+      - name: Check generated Lean evidence provenance
+        env:
+          REQUIRE_LEAN: '1'
+        run: |
+          git ls-files --error-unmatch lean-spec/lake-manifest.json
+          python -m pip install ./python pytest
+          python -m pytest -q tools/test_lean_evidence.py python/tests/neural_symbolic
 
       - name: Cache Lake build
         uses: actions/cache@v4

@@ -254,7 +254,7 @@ theorem sinPrincipalAngleK_le_one (hv : v ≠ 0) : sinPrincipalAngleK s v ≤ 1 
   set U := residualSubspaceOfFamily s
   have hU_fd : FiniteDimensional ℝ U := finiteDimensional_residualSubspaceOfFamily s
   have hU_complete : CompleteSpace U := completeSpace_residualSubspaceOfFamily s
-  have hproj : U.orthogonalProjectionFn v ∈ U := Submodule.orthogonalProjectionFn_mem v
+  have hproj : U.orthogonalProjectionFn v ∈ U := Submodule.orthogonalProjectionFn_mem U v
   have horth : ⟪v - U.orthogonalProjectionFn v, U.orthogonalProjectionFn v⟫ = 0 := by
     apply Submodule.orthogonalProjectionFn_inner_eq_zero v (U.orthogonalProjectionFn v) hproj
   have hsplit : ‖v‖ ^ 2 = ‖v - U.orthogonalProjectionFn v‖ ^ 2 + ‖U.orthogonalProjectionFn v‖ ^ 2 := by
@@ -332,12 +332,13 @@ theorem sinPrincipalAngleK_le_sinPrincipalAngle
     unfold V U residualSubspace residualSubspaceOfFamily
     apply Submodule.span_mono
     simp [hmem]
-  have hprojU : U.orthogonalProjectionFn v ∈ U := Submodule.orthogonalProjectionFn_mem v
-  have hprojV : V.orthogonalProjectionFn v ∈ V := Submodule.orthogonalProjectionFn_mem v
+  have hprojU : U.orthogonalProjectionFn v ∈ U := Submodule.orthogonalProjectionFn_mem U v
+  have hprojV : V.orthogonalProjectionFn v ∈ V := Submodule.orthogonalProjectionFn_mem V v
   -- The projection onto the larger subspace U is at least as good as onto V.
   -- This follows from the best-approximation property of orthogonal projection.
   have hbest : ‖v - U.orthogonalProjectionFn v‖ ≤ ‖v - V.orthogonalProjectionFn v‖ := by
-    have hV_in_U : V.orthogonalProjectionFn v ∈ U := hVsubU (Submodule.orthogonalProjectionFn_mem v)
+    have hV_in_U : V.orthogonalProjectionFn v ∈ U :=
+      hVsubU (Submodule.orthogonalProjectionFn_mem V v)
     have horth : ⟪v - U.orthogonalProjectionFn v, U.orthogonalProjectionFn v - V.orthogonalProjectionFn v⟫ = 0 := by
       apply Submodule.orthogonalProjectionFn_inner_eq_zero v (U.orthogonalProjectionFn v - V.orthogonalProjectionFn v)
       apply U.sub_mem hprojU hV_in_U
