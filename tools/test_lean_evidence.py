@@ -56,6 +56,21 @@ def test_seed_uses_current_revision_and_preserves_historical_identity(writer):
         assert db.execute("SELECT DISTINCT status FROM atlas_theorems").fetchall() == [("verified",)]
 
 
+def test_unreadable_override_path_refuses_generation(writer, monkeypatch):
+    module, args = writer
+    lstat = Path.lstat
+
+    def unreadable(path):
+        if path.name == "package-overrides.json":
+            raise PermissionError("cannot traverse .lake")
+        return lstat(path)
+
+    monkeypatch.setattr(Path, "lstat", unreadable)
+    monkeypatch.setattr(module, "require_lean_toolchain", lambda _: pytest.fail("unchecked override accepted"))
+    assert module.main(args) == 2
+    assert not module.SEED.exists()
+
+
 def test_missing_manifest_does_not_write_evidence(writer, tmp_path, monkeypatch):
     module, args = writer
     monkeypatch.setattr(module, "LEAN_SPEC", tmp_path)

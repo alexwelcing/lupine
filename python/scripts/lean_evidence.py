@@ -39,14 +39,21 @@ def _unique_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return result
 
 
+def _require_absent(path: Path) -> None:
+    # exists() can suppress lookup errors; only a missing entry is safe here.
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise ProvenanceError(f"cannot inspect Lake override path {path}: {exc}") from exc
+    raise ProvenanceError(f"unsupported Lake override: {path}")
+
+
 def load_pins(lean_spec: Path = LEAN_SPEC) -> LeanEvidencePins:
     """Require the resolved manifest to match both direct Lake declarations."""
-    shadow = lean_spec / "lakefile.lean"
-    if shadow.exists() or shadow.is_symlink():
-        raise ProvenanceError(f"unsupported Lake configuration: {shadow} overrides lakefile.toml")
-    overrides = lean_spec / ".lake" / "package-overrides.json"
-    if overrides.exists() or overrides.is_symlink():
-        raise ProvenanceError(f"unsupported local Lake package overrides: {overrides}")
+    _require_absent(lean_spec / "lakefile.lean")
+    _require_absent(lean_spec / ".lake" / "package-overrides.json")
     try:
         try:
             import tomllib
