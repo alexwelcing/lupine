@@ -65,7 +65,10 @@ def test_missing_manifest_does_not_write_evidence(writer, tmp_path, monkeypatch)
     assert not module.LEAN_OUT.exists()
 
 
-@pytest.mark.parametrize("invalid", ["stale", "duplicate", "malformed", "missing_mathlib", "path", "shadow"])
+@pytest.mark.parametrize("invalid", [
+    "stale", "duplicate", "malformed", "missing_mathlib", "path", "shadow",
+    "override", "missing_version", "unsupported_version",
+])
 def test_bad_manifest_does_not_write_evidence(invalid, writer, tmp_path, monkeypatch):
     module, args = writer
     source = REPO / "lean-spec"
@@ -82,13 +85,20 @@ def test_bad_manifest_does_not_write_evidence(invalid, writer, tmp_path, monkeyp
         data["packages"] = [p for p in data["packages"] if p["name"] != "mathlib"]
     elif invalid == "path":
         config = config.replace('name = "atlas"', 'name = "atlas"\npath = "../atlas-dev"')
-    else:
+    elif invalid == "shadow":
         (tmp_path / "lakefile.lean").write_text("import Lake\n", encoding="utf-8")
+    elif invalid == "override":
+        overrides = tmp_path / ".lake" / "package-overrides.json"
+        overrides.parent.mkdir()
+        overrides.write_text("{}", encoding="utf-8")
+    elif invalid == "missing_version":
+        del data["version"]
+    else:
+        data["version"] = "99.0.0"
     (tmp_path / "lakefile.toml").write_text(config, encoding="utf-8")
     (tmp_path / "lake-manifest.json").write_text(json.dumps(data), encoding="utf-8")
-    # Keep a valid toolchain file so a skipped pin check cannot pass this test.
-    (tmp_path / "lean-toolchain").write_bytes((source / "lean-toolchain").read_bytes())
     monkeypatch.setattr(module, "LEAN_SPEC", tmp_path)
+    monkeypatch.setattr(module, "require_lean_toolchain", lambda _: pytest.fail("invalid pins accepted"))
     assert module.main(args) == 2
     assert not module.SEED.exists()
     assert not module.LEAN_OUT.exists()

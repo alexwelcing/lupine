@@ -194,10 +194,14 @@ def main(argv: list[str]) -> int:
             try:
                 rc = subprocess.run(["lean", str(lf)], cwd=str(LEAN_SPEC), capture_output=True, text=True, timeout=120)
                 ok = rc.returncode == 0 and "sorry" not in (rc.stdout + rc.stderr).lower()
-            except (OSError, subprocess.SubprocessError):
+                diagnostics = (rc.stdout + rc.stderr).strip()
+            except (OSError, subprocess.SubprocessError) as exc:
                 ok = False
+                diagnostics = str(exc)
             if not ok:
                 print(f"Lean verification failed for {name}; previous evidence left intact", file=sys.stderr)
+                if diagnostics:
+                    print(diagnostics, file=sys.stderr)
                 return 1
             print(f"[OK] lean {name}")
     LEAN_OUT.mkdir(parents=True, exist_ok=True)

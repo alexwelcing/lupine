@@ -44,6 +44,9 @@ def load_pins(lean_spec: Path = LEAN_SPEC) -> LeanEvidencePins:
     shadow = lean_spec / "lakefile.lean"
     if shadow.exists() or shadow.is_symlink():
         raise ProvenanceError(f"unsupported Lake configuration: {shadow} overrides lakefile.toml")
+    overrides = lean_spec / ".lake" / "package-overrides.json"
+    if overrides.exists() or overrides.is_symlink():
+        raise ProvenanceError(f"unsupported local Lake package overrides: {overrides}")
     try:
         try:
             import tomllib
@@ -51,6 +54,8 @@ def load_pins(lean_spec: Path = LEAN_SPEC) -> LeanEvidencePins:
             import tomli as tomllib  # Python 3.10
         manifest = json.loads((lean_spec / "lake-manifest.json").read_text(encoding="utf-8"),
                               object_pairs_hook=_unique_keys)
+        if manifest["version"] not in ("1.2.0", "1.3.0"):
+            raise ValueError("unsupported Lake manifest version")
         config = tomllib.loads((lean_spec / "lakefile.toml").read_text(encoding="utf-8"))
         packages = manifest["packages"]
         requires = config["require"]
