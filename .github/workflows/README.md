@@ -5,15 +5,14 @@ for the evidence and the proposed removals in [Lupine PR #266][pr].
 
 ## Cross-repository pointers
 
-Only these removed Lupine duplicates have canonical Rhizo replacements. Do
-not edit or recreate them here; both replacements remain manual only.
+Only the removed Lupine Think deploy has a canonical Rhizo replacement. Do
+not edit or recreate it here; the replacement remains manual only.
 
 - Canonical copy: [alexwelcing/lupine-rhizo/.github/workflows/deploy-glim-think.yml][think]
-- Canonical copy: [alexwelcing/lupine-rhizo/.github/workflows/glim-m3-ab-generate.yml][m3]
 
 ## Temporary keep-both holds
 
-These six pairs stay unchanged. The external cutover work is tracked by
+These seven pairs stay unchanged. The external cutover work is tracked by
 `t_acc974bc`; no workflow should be dispatched to establish readiness.
 
 - **Distill** (`build-atlas-distill.yml` / [Rhizo `build-distill.yml`][distill]):
@@ -31,6 +30,9 @@ These six pairs stay unchanged. The external cutover work is tracked by
   ([review finding][eval-review]). Do not re-enable its cron.
 - [`deploy-otlp-relay.yml`](deploy-otlp-relay.yml): Rhizo lacks the Phoenix
   repository secret names required by its preflight.
+- [`glim-m3-ab-generate.yml`](glim-m3-ab-generate.yml): the Rhizo copy is
+  identical but has no recorded run. Keep the Lupine manual path until
+  effective Rhizo access to the generation endpoint is independently verified.
 - [`glim-think-evolver.yml`](glim-think-evolver.yml): the scheduled Lupine run
   is enabled; Rhizo is plan-only with `EVOLVER_ENABLED` unset. Keep both
   schedules and variable configuration unchanged until a mode handoff is agreed.
@@ -50,7 +52,6 @@ guards, not working deploy paths. Do not resurrect them.
 
 [pr]: https://github.com/alexwelcing/lupine/pull/266
 [think]: https://github.com/alexwelcing/lupine-rhizo/blob/main/.github/workflows/deploy-glim-think.yml
-[m3]: https://github.com/alexwelcing/lupine-rhizo/blob/main/.github/workflows/glim-m3-ab-generate.yml
 [distill]: https://github.com/alexwelcing/lupine-rhizo/blob/main/.github/workflows/build-distill.yml
 [verify]: https://github.com/alexwelcing/lupine-rhizo/pull/165
 [compute]: https://github.com/alexwelcing/lupine-rhizo/actions/runs/27733663604
