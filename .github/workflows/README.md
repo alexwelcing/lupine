@@ -1,41 +1,58 @@
 # Workflow ownership
 
-Runnable workflows stay in this directory when
-[`docs/legacy-ci-dispositions.md`](../../docs/legacy-ci-dispositions.md) names
-`alexwelcing/lupine` as their canonical repository, gives a KEEP-BOTH reason,
-or records a fail-closed safety hold that prevents removing the lupine copy yet.
+See the [cross-repo disposition table](../../docs/legacy-ci-dispositions.md)
+for the evidence and the proposed removals in [Lupine PR #266][pr].
 
 ## Cross-repository pointers
 
-The following historical `lupine` copies were removed. Their runnable canonical
-copies are in `alexwelcing/lupine-rhizo`:
+Only these removed Lupine duplicates have canonical Rhizo replacements. Do
+not edit or recreate them here; both replacements remain manual only.
 
-```text
-# Canonical copy: alexwelcing/lupine-rhizo/.github/workflows/deploy-glim-compute.yml — do not edit here
-# Canonical copy: alexwelcing/lupine-rhizo/.github/workflows/deploy-glim-think.yml — do not edit here
-# Canonical copy: alexwelcing/lupine-rhizo/.github/workflows/glim-m3-ab-generate.yml — do not edit here
-# Canonical copy: alexwelcing/lupine-rhizo/.github/workflows/glim-think-evals.yml — do not edit here
-```
+- Canonical copy: [alexwelcing/lupine-rhizo/.github/workflows/deploy-glim-think.yml][think]
+- Canonical copy: [alexwelcing/lupine-rhizo/.github/workflows/glim-m3-ab-generate.yml][m3]
 
-Three duplicate pairs remain temporarily runnable in both repositories because
-the disposition table's fail-closed preconditions are not yet satisfied:
+## Temporary keep-both holds
 
-- `deploy-glim-eval.yml`: the canonical repository does not expose all secrets
-  required by its own preflight (`PHOENIX_API_KEY`,
-  `PHOENIX_COLLECTOR_ENDPOINT`, and `OPENAI_API_KEY`).
-- `deploy-otlp-relay.yml`: the canonical repository does not expose the
-  `PHOENIX_OTLP_URL`, `PHOENIX_API_KEY`, or `PHOENIX_RELAY_TOKEN` secrets that
-  its own preflight requires.
-- `glim-think-evolver.yml`: `EVOLVER_ENABLED=1` exists in this repository, but
-  the canonical repository does not expose that variable. Removing this copy
-  would silently change an active scheduled workflow into plan-only mode.
+These six pairs stay unchanged. The external cutover work is tracked by
+`t_acc974bc`; no workflow should be dispatched to establish readiness.
 
-Do not remove those safety-held copies until the missing canonical-repository
-configuration is verified. No workflow in this repository should be manually
-dispatched to test that configuration as part of CI cleanup.
+- **Distill** (`build-atlas-distill.yml` / [Rhizo `build-distill.yml`][distill]):
+  deployed ownership and replacement access are unverified, and bucket env
+  names differ. Green push tests and the [Rhizo #165 test change][verify] do
+  not prove ownership or deploy parity. Keep both manual deploy paths.
+- [`deploy-glim-compute.yml`](deploy-glim-compute.yml): keep the existing
+  Lupine path and keep Rhizo manual only. [Rhizo's only run][compute] failed
+  before cloud auth. Registered secret names do not prove WIF or permissions;
+  do not arm a second automatic trigger.
+- [`deploy-glim-eval.yml`](deploy-glim-eval.yml): the Rhizo deploy lacks the
+  required Phoenix/OpenAI repository secret names.
+- [`glim-think-evals.yml`](glim-think-evals.yml): retain the manual Phoenix
+  fallback; Rhizo lacks the required Phoenix/OpenAI repository secret names
+  ([review finding][eval-review]). Do not re-enable its cron.
+- [`deploy-otlp-relay.yml`](deploy-otlp-relay.yml): Rhizo lacks the Phoenix
+  repository secret names required by its preflight.
+- [`glim-think-evolver.yml`](glim-think-evolver.yml): the scheduled Lupine run
+  is enabled; Rhizo is plan-only with `EVOLVER_ENABLED` unset. Keep both
+  schedules and variable configuration unchanged until a mode handoff is agreed.
 
-## Retired workflows
+The separate per-repo `glim-think.yml`, `lean-spec.yml`, `paper-build.yml`, and
+`verify.yml` are intentional keep-both paths, not temporary holds.
 
-The table records the dead-target evidence for the removed viewer deploy,
-legacy Library reader deploy, and legacy site-router deploy. They have no
-canonical pointer because they must not be resurrected or dispatched.
+## Library rollback and retired guards
+
+[`deploy-library-site.yml`](deploy-library-site.yml) remains a gated manual
+Cloud Run rollback, distinct from current Library publishing in
+[Ledger][ledger]. Keep the Actions path unless the owner confirms retirement;
+retained Cloud Build YAML alone does not replace it.
+
+The removed viewer and site-router workflows were unconditional retirement
+guards, not working deploy paths. Do not resurrect them.
+
+[pr]: https://github.com/alexwelcing/lupine/pull/266
+[think]: https://github.com/alexwelcing/lupine-rhizo/blob/main/.github/workflows/deploy-glim-think.yml
+[m3]: https://github.com/alexwelcing/lupine-rhizo/blob/main/.github/workflows/glim-m3-ab-generate.yml
+[distill]: https://github.com/alexwelcing/lupine-rhizo/blob/main/.github/workflows/build-distill.yml
+[verify]: https://github.com/alexwelcing/lupine-rhizo/pull/165
+[compute]: https://github.com/alexwelcing/lupine-rhizo/actions/runs/27733663604
+[eval-review]: https://github.com/alexwelcing/lupine/pull/266#discussion_r4814585328
+[ledger]: https://github.com/alexwelcing/lupine-ledger
