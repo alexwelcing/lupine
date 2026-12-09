@@ -10,8 +10,8 @@ Removals described here are proposed by that PR, not changes already on `main`.
 See the [workflow pointers](../.github/workflows/README.md), the [review packet][packet],
 and the [Rhizo implementation notes][rhizo-notes]. Rhizo PRs [#165][rhizo-verify]
 and [#164][rhizo-pilot] are separate, unmerged candidates, not deploy cutovers.
-The Rhizo notes pin the earlier Lupine head; this table supersedes their
-proposed Lupine dispositions, including the M3 generator.
+This table governs the cross-repo dispositions; the Rhizo notes describe their
+effect on Rhizo, including the holds on Distill, Compute, and the M3 generator.
 
 ## Inventory basis
 
@@ -78,7 +78,7 @@ Disposition labels:
 | `deploy-functions.yml` | lupine | SS (sole) | `lupine` `.github/workflows/deploy-functions.yml` | Trigger: push main on `atlas/atlas-view/functions/**`, `firebase.json`, `firestore.rules`, `firestore.indexes.json` (all exist). Target: Firebase project `shed-489901`. 8 runs; last 2026-06-18 success (main). | None. |
 | `deploy-glim-compute.yml` | lupine + lupine-rhizo | KEEP-BOTH (hold) | Rhizo maintained source; deploy handoff unverified | Both target Cloud Run job `glim-compute` and scheduler `glim-compute-drain`. Lupine has its existing path-filtered `main` push trigger and manual dispatch; Rhizo builds `gcp/compute/` and is manual only. Lupine had 10 runs (last 2026-05-17 success); [Rhizo's only run][compute-run] failed preflight before cloud auth. | Retain the Lupine workflow unchanged. Registered secret names do not prove WIF or permissions. Keep Rhizo manual; any later automatic handoff must retire the old trigger before arming a replacement. |
 | `deploy-glim-eval.yml` | lupine + lupine-rhizo | KEEP-BOTH (hold) | Rhizo maintained source; deploy handoff unverified | Both are manual and target Cloud Run job `glim-eval` and scheduler `glim-eval-hourly`. Runs: Lupine 6 (last 2026-06-12 success), Rhizo 1 (2026-06-18 failure). | Keep both unchanged: Rhizo is missing registered `PHOENIX_API_KEY`, `PHOENIX_COLLECTOR_ENDPOINT`, and `OPENAI_API_KEY` repository secret names; effective replacement readiness is unverified. |
-| `deploy-glim-think.yml` | lupine + lupine-rhizo | SS (retire copy) | `lupine-rhizo` `.github/workflows/deploy-glim-think.yml` | Same target: Cloudflare worker `glim-think-v1`. Rhizo is the maintained source and has a [successful historical deploy][think-run]; the Lupine copy had no runs. | Removed in #266; keep the Rhizo workflow manual and unchanged. See the workflow pointer. |
+| `deploy-glim-think.yml` | lupine + lupine-rhizo | SS (retire copy) | `lupine-rhizo` `.github/workflows/deploy-glim-think.yml` | Same target: Cloudflare worker `glim-think-v1`. Lupine workflow ID `266698117` recorded 110 runs across branches. The [latest run][think-lupine-latest] (2026-08-26, manual on `ops/glim-ledger-d1-maintenance`) skipped `deploy`. The [latest successful `main` run][think-lupine-main] (2026-08-04, push) did deploy, before [Lupine made its `main` copy manual-only][think-manual-only]. Rhizo is the maintained source and has a [successful manual deploy][think-run]. | #266 proposes removing the now-manual Lupine copy; keep canonical Rhizo manual and unchanged. See the workflow pointer. |
 | `deploy-glim-viewer.yml` | lupine | RETIRE | — | Trigger: `workflow_dispatch` only. Target dead: job body unconditionally reports *"This monorepo workflow no longer deploys the viewer. Production viewer deploys now run from alexwelcing/Lupi"* and `exit 1`. Last run 2026-06-18 success (229 runs, predates the guard). | **Implemented:** deleted the dead guard workflow. |
 | `deploy-library-proxy.yml` | lupine | SS (sole) | `lupine` `.github/workflows/deploy-library-proxy.yml` | Trigger: push main on `cloudflare/library-proxy/**` (exists) + manual. Target: Cloudflare worker via `wrangler-action`. 5 runs; last 2026-06-28 success (main). | None. |
 | `deploy-library-site.yml` | lupine | KEEP (rollback) | Lupine legacy rollback only; current publishing is in Ledger | Manual `workflow_dispatch`; the deploy job requires `rollback_confirmed == true`. Current releases publish from `alexwelcing/lupine-ledger` to Cloudflare Pages, a separate path. The [last legacy run][library-run] was a failed push before narrowing to manual. | Keep the gated Cloud Run rollback unchanged unless the owner confirms retirement. Retained `library-site/cloudbuild.yaml` is not a substitute for the Actions path. |
@@ -147,7 +147,7 @@ excluding blank lines):
 | `build-atlas-distill.yml` ↔ `build-distill.yml` | renamed + rewritten | Rhizo adds candidate-order tests; manual deploy jobs share a target but use different bucket env names | KEEP-BOTH (hold): push-test history does not establish deployed ownership. |
 | `deploy-glim-compute.yml` | +6 / −14 | Rhizo builds `gcp/compute` and is manual only; Lupine builds `atlas/compute` and retains its existing push trigger | KEEP-BOTH (hold): no effective replacement access receipt. |
 | `deploy-glim-eval.yml` | +1 / −4 | trigger block/comments; both effectively manual | KEEP-BOTH (hold): missing Rhizo Phoenix/OpenAI configuration. |
-| `deploy-glim-think.yml` | +62 / −6 | rhizo: `npm ci`, workspace check, 5 wrangler steps; lupine: 1 step | **rhizo** — far more developed, and the lupine copy has never run. |
+| `deploy-glim-think.yml` | +62 / −6 | Rhizo adds `npm ci`, a workspace check, and additional Wrangler steps. Both `main` copies are manual-only since [Lupine removed its push trigger][think-manual-only]. | **Rhizo canonical**: maintained source and a [successful manual deploy][think-run]. Lupine's 110-run history includes a [successful push deploy][think-lupine-main] before that trigger change; the [latest run across branches][think-lupine-latest] was manual maintenance and skipped `deploy`. |
 | `deploy-otlp-relay.yml` | +1 / −7 | trigger block; Lupine retains a push trigger | KEEP-BOTH (hold): newer Rhizo source does not replace missing Phoenix configuration. |
 | `glim-m3-ab-generate.yml` | 0 / 0 | identical YAML | KEEP-BOTH (hold): effective Rhizo generator access is unverified. |
 | `glim-think-evals.yml` | 0 / 0 | identical YAML | KEEP-BOTH (hold): Rhizo fallback readiness is unverified. |
@@ -191,7 +191,7 @@ excluding blank lines):
 
 [lupine-pr]: https://github.com/alexwelcing/lupine/pull/266
 [packet]: https://github.com/alexwelcing/lupine/pull/266#issuecomment-7503671391
-[rhizo-notes]: https://github.com/alexwelcing/lupine-rhizo/blob/3359982ac3404d4518e287c5853a1ade3a2ad773/docs/legacy-ci-dispositions.md
+[rhizo-notes]: https://github.com/alexwelcing/lupine-rhizo/blob/ci/rhizo-workflow-dispositions-t_86dbf7bb/docs/legacy-ci-dispositions.md
 [rhizo-verify]: https://github.com/alexwelcing/lupine-rhizo/pull/165
 [rhizo-pilot]: https://github.com/alexwelcing/lupine-rhizo/pull/164
 [distill-lupine-run]: https://github.com/alexwelcing/lupine/actions/runs/43456190957
@@ -199,6 +199,9 @@ excluding blank lines):
 [compute-run]: https://github.com/alexwelcing/lupine-rhizo/actions/runs/27733663604
 [library-run]: https://github.com/alexwelcing/lupine/actions/runs/32987148410
 [think-run]: https://github.com/alexwelcing/lupine-rhizo/actions/runs/39058685479
+[think-lupine-latest]: https://github.com/alexwelcing/lupine/actions/runs/32988698243
+[think-lupine-main]: https://github.com/alexwelcing/lupine/actions/runs/30879329773
+[think-manual-only]: https://github.com/alexwelcing/lupine/commit/278740bc40ea732d53f2aca62ed90f81046b9a19
 [m3-run]: https://github.com/alexwelcing/lupine/actions/runs/27283587717
 [eval-review]: https://github.com/alexwelcing/lupine/pull/266#discussion_r4814585328
 [pilot-run]: https://github.com/alexwelcing/lupine-rhizo/actions/runs/40462195990
